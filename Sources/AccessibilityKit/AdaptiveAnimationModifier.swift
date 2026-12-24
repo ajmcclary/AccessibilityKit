@@ -3,23 +3,26 @@ import SwiftUI
 
 // MARK: - AdaptiveAnimationModifier
 
-/// Applies an animation that automatically substitutes a reduced-motion fallback
-/// when the user has enabled Reduce Motion in system settings.
+/// Animates changes of a value, substituting a fallback animation when motion should be reduced.
+///
+/// Motion is reduced when ``SwiftUICore/EnvironmentValues/prefersReducedMotion`` is true: the system setting
+/// or the app's own preference is on. Most callers use
+/// ``SwiftUICore/View/adaptiveAnimation(_:value:reducedMotionFallback:)``.
 public nonisolated struct AdaptiveAnimationModifier<V: Equatable>: ViewModifier {
-    /// The animation to apply when Reduce Motion is disabled.
+    /// The animation to apply when motion is not reduced.
     public let animation: Animation
-    /// The value to observe for animation triggers.
+    /// The value whose changes are animated.
     public let value: V
-    /// The animation applied when Reduce Motion is enabled. Defaults to `.linear(duration: 0.01)`.
+    /// The animation to apply when motion is reduced. Defaults to `.linear(duration: 0.01)`, in seconds.
     public let reducedMotionFallback: Animation
 
     @Environment(\.prefersReducedMotion) private var reduceMotion
 
     /// Creates an adaptive animation modifier.
     /// - Parameters:
-    ///   - animation: The animation to apply when Reduce Motion is disabled.
-    ///   - value: The value to observe for animation triggers.
-    ///   - reducedMotionFallback: The animation applied when Reduce Motion is enabled.
+    ///   - animation: The animation to apply when motion is not reduced.
+    ///   - value: The value whose changes are animated.
+    ///   - reducedMotionFallback: The animation to apply when motion is reduced.
     public init(
         animation: Animation,
         value: V,
@@ -43,10 +46,25 @@ public nonisolated struct AdaptiveAnimationModifier<V: Equatable>: ViewModifier 
 // MARK: - View Extension
 
 extension View {
-    /// Applies an animation that respects the user's Reduce Motion preference.
+    /// Animates changes of `value`, using a fallback when motion should be reduced.
     ///
-    /// When Reduce Motion is enabled, the animation is replaced with a
-    /// configurable fallback (default: `.linear(duration: 0.01)`).
+    /// Motion is reduced when the system's Reduce Motion setting or
+    /// ``SwiftUICore/EnvironmentValues/appReduceMotion`` is on. Setting `appReduceMotion` to `false` does not
+    /// override the system setting. Set it on an ancestor, or after this modifier in the same chain.
+    ///
+    /// Apply this after the effects it should animate, such as `scaleEffect` or `opacity`; effects added
+    /// later in the chain are outside it.
+    ///
+    /// The fallback changes the timing, not the end state: a view that moves or scales still does so, almost
+    /// at once by default. To replace the effect itself, use
+    /// ``SwiftUICore/View/withReducedMotion(normal:reduced:)``.
+    ///
+    /// - Parameters:
+    ///   - animation: The animation to apply when motion is not reduced.
+    ///   - value: The value whose changes are animated. Changes to other state do not trigger it.
+    ///   - reducedMotionFallback: The animation to apply when motion is reduced. Defaults to
+    ///     `.linear(duration: 0.01)`, in seconds. It is used as given, so choose one without large or
+    ///     repeating movement.
     public func adaptiveAnimation(
         _ animation: Animation,
         value: some Equatable,

@@ -55,14 +55,62 @@ struct JobRow: View {
             Image(systemName: "gearshape").scaledIcon(size: 16)
             Text(name)
             Spacer()
-            Button("Details") { isExpanded.toggle() }
-                .minimumHitTarget()
+            Button { isExpanded.toggle() } label: {
+                Text("Details").minimumHitTarget()
+            }
         }
         .accessibleStatusRow(label: name, status: status)
         .adaptiveAnimation(.spring(duration: 0.3), value: isExpanded)
     }
 }
 ```
+
+### Touch targets and reduced motion
+
+```swift
+import AccessibilityKit
+import SwiftUI
+
+struct FavoriteButton: View {
+    @State private var isFavorite = false
+
+    var body: some View {
+        Button { isFavorite.toggle() } label: {
+            Image(systemName: isFavorite ? "star.fill" : "star")
+                .scaleEffect(isFavorite ? 1.2 : 1)
+                .adaptiveAnimation(.spring(duration: 0.3), value: isFavorite)
+                .minimumHitTarget(width: 120)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Favorite")
+        .accessibilityAddTraits(isFavorite ? .isSelected : [])
+    }
+}
+```
+
+At its ideal size the button is 120 points wide and `HitTarget.platformMinimum` high: 60 points on visionOS, 44
+elsewhere. The star springs between sizes. With Reduce Motion on, or under `.environment(\.appReduceMotion, true)`,
+it reaches the same size almost at once.
+
+- **Order.** `adaptiveAnimation` follows the `scaleEffect` it animates. `minimumHitTarget` goes inside the button's
+  label, so the enlarged area belongs to the button.
+- **Overrides.** An explicit width or height replaces the platform default, even with a smaller value. Use
+  `max(48, HitTarget.platformMinimum)` to ask for 48 points without going below the platform's default.
+- **Conformance.** `HitTarget.wcagMinimum` is a fixed 44 points. Using it does not establish WCAG conformance.
+
+Check hit testing and VoiceOver by hand, on each platform you ship.
+
+Hit testing, with VoiceOver off:
+
+1. Add `.border(.red)` after `minimumHitTarget(width: 120)` to see the target.
+2. Tap or click near each edge inside the border, away from the star. The star should toggle each time.
+3. Tap or click just outside the border. The star should not change.
+
+VoiceOver:
+
+1. Turn VoiceOver on and move to the button. It should be one element, announced as "Favorite" and a button.
+2. Activate it. The star should fill, and VoiceOver should report the button as selected.
+3. Activate it again. The selected state should clear.
 
 ## Testing
 
